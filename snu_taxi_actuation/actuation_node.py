@@ -32,6 +32,7 @@ class ActuationNode(Node):
             speed_ki=p("speed_ki", 0.0),
             speed_cap=p("speed_cap", 0.0),
             grade_compensation=p("grade_compensation", True),
+            grade_gain=p("grade_gain", ActuationConfig.grade_gain),
         )
         self.timeout = p("command_timeout", 0.5)
         self.act = Actuator(self.cfg)

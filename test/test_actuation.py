@@ -66,19 +66,28 @@ def test_overspeed_keeps_integrating_towards_more_braking():
 
 def test_grade_feedforward_brakes_downhill_and_pushes_uphill():
     cfg = ActuationConfig(speed_kp=0.0, speed_ki=0.0)
+    g = 9.81 * cfg.grade_gain                               # the measured share of g sin(pitch)
     pitch = math.atan(0.248)                                # 24.8 % downhill (nose down = + in ROS)
     down = Actuator(cfg).step(0.0, 0.0, False, 5.0, 0.05, pitch=pitch)
-    assert down.accel == pytest.approx(-9.81 * math.sin(pitch))
+    assert down.accel == pytest.approx(-g * math.sin(pitch))
     up = Actuator(cfg).step(0.0, 0.0, False, 5.0, 0.05, pitch=-pitch)
-    assert up.accel == pytest.approx(9.81 * math.sin(pitch))
+    assert up.accel == pytest.approx(g * math.sin(pitch))
     # standstill on a downhill: no brake from the feedforward (it would only hold the car), half at 1 m/s
     assert Actuator(cfg).step(0.0, 0.0, False, 0.0, 0.05, pitch=pitch).accel == pytest.approx(0.0)
     assert Actuator(cfg).step(0.0, 0.0, False, 1.0, 0.05, pitch=pitch).accel == pytest.approx(
-        -0.5 * 9.81 * math.sin(pitch))
+        -0.5 * g * math.sin(pitch))
     assert Actuator(cfg).step(0.0, 0.0, False, 0.0, 0.05, pitch=-pitch).accel == pytest.approx(
-        9.81 * math.sin(pitch))                             # uphill start: full push
+        g * math.sin(pitch))                                # uphill start: full push
     off = Actuator(ActuationConfig(speed_kp=0.0, speed_ki=0.0, grade_compensation=False))
     assert off.step(0.0, 0.0, False, 5.0, 0.05, pitch=pitch).accel == pytest.approx(0.0)
+
+
+def test_grade_gain_scales_the_feedforward():
+    pitch = math.atan(0.19)
+    full = Actuator(ActuationConfig(speed_kp=0.0, speed_ki=0.0, grade_gain=1.0))
+    measured = Actuator(ActuationConfig(speed_kp=0.0, speed_ki=0.0, grade_gain=0.78))
+    a_full = full.step(0.0, 0.0, False, 5.0, 0.05, pitch=-pitch).accel
+    assert measured.step(0.0, 0.0, False, 5.0, 0.05, pitch=-pitch).accel == pytest.approx(0.78 * a_full)
 
 
 def test_no_push_past_the_speed_ceiling():

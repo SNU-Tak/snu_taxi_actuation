@@ -38,6 +38,10 @@ class ActuationConfig:
     speed_cap: float = 0.0             # [m/s] common speed cap (all planners): at or above it the planner's
                                        # accel command is cut to <= 0. 0 = off
     grade_compensation: bool = True
+    grade_gain: float = 0.78           # feedforward = gain * g * sin(pitch). Measured 2026-11-30: the zoox
+                                       # feels 0.72-0.81 of g sin(odometry pitch) on +6.3 / -11.1 / +19 / -25 %
+                                       # (eval/results/actuation_char/chain_bench_steep_20261130); 1.0 over-
+                                       # braked downhill and over-pushed uphill by up to 0.5 m/s^2
     max_grade_pitch: float = math.radians(25.0)   # clip of the pitch used for the feedforward
     downhill_fade_speed: float = 2.0   # [m/s] downhill feedforward ramps in from 0 at standstill: there a
                                        # brake command just holds the car instead of balancing gravity
@@ -105,7 +109,8 @@ class Actuator:
             self.i_err = 0.0
         grade = 0.0
         if c.grade_compensation:
-            grade = GRAVITY * math.sin(max(-c.max_grade_pitch, min(c.max_grade_pitch, pitch)))
+            grade = c.grade_gain * GRAVITY * math.sin(
+                max(-c.max_grade_pitch, min(c.max_grade_pitch, pitch)))
             if grade > 0.0 and c.downhill_fade_speed > 0.0:
                 grade *= min(1.0, max(v, 0.0) / c.downhill_fade_speed)
         df, dr = symmetric_4ws(curvature, c.wheelbase, c.delta_max)
